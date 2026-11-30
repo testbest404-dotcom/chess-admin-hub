@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Admin panel
+- Access is one shared password (ADMIN_PASSWORD secret) checked server-side, kept in an encrypted cookie session (SESSION_SECRET). Why: the panel has a single operator and no accounts of its own.
+- All data access goes through server functions in src/lib/admin.functions.ts using the service-role client, each calling requireAdmin() first. Why: the app's RLS only lets players see their own rows.
+- Tables and columns the panel manages are listed in src/lib/admin-tables.ts; server writes drop any column not listed there. Why: one generic CRUD screen, with a whitelist guarding against arbitrary writes.
