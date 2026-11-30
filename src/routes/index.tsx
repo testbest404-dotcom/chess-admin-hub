@@ -44,7 +44,7 @@ function Overview() {
       <p className="mt-1 text-muted-foreground">Everything in your chess database at a glance.</p>
 
       <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Players" value={count("profiles")} />
+        <Link to="/players" search={{ page: 1, q: "" }}><Stat label="Players" value={count("profiles")} /></Link>
         <Stat label="Active plans" value={paid} />
         <Stat label="Tokens held" value={data.tokensInCirculation.toLocaleString()} />
         <Stat label="Messages" value={count("messages")} />
@@ -55,13 +55,15 @@ function Overview() {
           <h2 className="border-b px-5 py-3 font-medium">Newest players</h2>
           <ul className="divide-y">
             {data.recent.map((p) => (
-              <li key={p.user_id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3">
+              <li key={p.user_id}>
+                <Link to="/players/$userId" params={{ userId: p.user_id }} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 px-5 py-3 hover:bg-accent/40">
                 <span className="size-8 rounded-full" style={{ backgroundColor: p.avatar_color }} aria-hidden />
                 <div className="min-w-0">
                   <p className="truncate font-medium">{p.display_name || p.username || "Unnamed"}</p>
                   <p className="truncate text-sm text-muted-foreground">{p.email || p.user_id}</p>
                 </div>
                 <span className="font-mono text-xs text-muted-foreground">{new Date(p.joined_at).toLocaleDateString()}</span>
+                </Link>
               </li>
             ))}
             {data.recent.length === 0 && <li className="px-5 py-6 text-sm text-muted-foreground">No players yet.</li>}

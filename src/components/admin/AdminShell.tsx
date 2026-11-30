@@ -32,7 +32,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
             <div key={g} className="shrink-0">
               <p className="px-3 pb-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">{g}</p>
               <div className="flex gap-1 md:block md:space-y-0.5">
-                {TABLES.filter((t) => t.group === g).map((t) => (
+                {g === "Players" && (
+                  <Link to="/players" search={{ page: 1, q: "" }} className={linkCls} activeProps={{ className: activeCls }}>
+                    Players
+                  </Link>
+                )}
+                {TABLES.filter((t) => t.group === g && t.name !== "profiles").map((t) => (
                   <Link
                     key={t.name}
                     to="/tables/$table"

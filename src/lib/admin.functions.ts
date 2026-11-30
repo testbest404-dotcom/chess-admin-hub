@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { notFound } from "@tanstack/react-router";
 import { PAGE_SIZE, TABLES, type Row } from "./admin-tables";
 import {
   adminDb, cleanValues, getAdminSession, passwordMatches, requireAdmin, requireTable,
@@ -116,4 +117,72 @@ export const deleteRow = createServerFn({ method: "POST" })
     const { error } = await db.from(t.name).delete().eq(t.pk, data.key);
     if (error) fail(error.message);
     return { ok: true };
+  });
+
+export const listPlayers = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ page: z.number().int().min(1), q: z.string().max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const db = await adminDb();
+    const from = (data.page - 1) * PAGE_SIZE;
+    let query = db.from("profiles")
+      .select("user_id,display_name,username,email,avatar_color,joined_at", { count: "exact" })
+      .order("joined_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
+    const q = data.q.trim().replace(/[,()%*]/g, " ").trim();
+    if (q) query = query.or(["display_name", "username", "email", "user_id"].map((c) => `${c}.ilike.%${q}%`).join(","));
+    const { data: profiles, count, error } = await query;
+    if (error) {
+      console.error(error);
+      return { players: [], total: 0, error: "Couldn't load players." };
+    }
+    const list = (profiles ?? []) as {
+      user_id: string; display_name: string; username: string; email: string; avatar_color: string; joined_at: string;
+    }[];
+    const ids = list.map((p) => p.user_id);
+    const [subs, wallets] = ids.length
+      ? await Promise.all([
+          db.from("subscriptions").select("user_id,plan,status").in("user_id", ids),
+          db.from("token_wallets").select("user_id,balance").in("user_id", ids),
+        ])
+      : [{ data: [] }, { data: [] }];
+    const subBy = new Map(((subs.data ?? []) as { user_id: string; plan: string; status: string }[]).map((s) => [s.user_id, s]));
+    const walBy = new Map(((wallets.data ?? []) as { user_id: string; balance: number }[]).map((w) => [w.user_id, w.balance]));
+    return {
+      players: list.map((p) => ({
+        ...p,
+        plan: subBy.get(p.user_id)?.plan ?? null,
+        status: subBy.get(p.user_id)?.status ?? null,
+        balance: walBy.get(p.user_id) ?? null,
+      })),
+      total: count ?? 0,
+      error: null,
+    };
+  });
+
+export const getPlayer = createServerFn({ method: "GET" })
+  .inputValidator((d) => z.object({ userId: z.string().min(1).max(200) }).parse(d))
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const db = await adminDb();
+    const id = data.userId;
+    const one = (t: string) => db.from(t).select("*").eq("user_id", id).maybeSingle();
+    const [profile, sub, wallet, appearance, engine, notif, messages, ledger] = await Promise.all([
+      one("profiles"), one("subscriptions"), one("token_wallets"),
+      one("appearance_prefs"), one("engine_prefs"), one("notification_prefs"),
+      db.from("messages").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(50),
+      db.from("token_ledger").select("*").eq("user_id", id).order("created_at", { ascending: false }).limit(100),
+    ]);
+    if (!profile.data) throw notFound();
+    const j = (v: unknown) => JSON.parse(JSON.stringify(v ?? null)) as Row | null;
+    const jl = (v: unknown) => JSON.parse(JSON.stringify(v ?? [])) as Row[];
+    return {
+      profile: j(profile.data)!,
+      subscription: j(sub.data),
+      wallet: j(wallet.data),
+      appearance: j(appearance.data),
+      engine: j(engine.data),
+      notifications: j(notif.data),
+      messages: jl(messages.data),
+      ledger: jl(ledger.data),
+    };
   });

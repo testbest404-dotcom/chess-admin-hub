@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PlayersIndexRouteImport } from './routes/players/index'
+import { Route as PlayersUserIdRouteImport } from './routes/players/$userId'
 import { Route as TablesTableRouteImport } from './routes/tables.$table'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +25,16 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlayersIndexRoute = PlayersIndexRouteImport.update({
+  id: '/players/',
+  path: '/players/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PlayersUserIdRoute = PlayersUserIdRouteImport.update({
+  id: '/players/$userId',
+  path: '/players/$userId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TablesTableRoute = TablesTableRouteImport.update({
   id: '/tables/$table',
   path: '/tables/$table',
@@ -32,31 +44,46 @@ const TablesTableRoute = TablesTableRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/players/$userId': typeof PlayersUserIdRoute
   '/tables/$table': typeof TablesTableRoute
+  '/players/': typeof PlayersIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/players/$userId': typeof PlayersUserIdRoute
   '/tables/$table': typeof TablesTableRoute
+  '/players': typeof PlayersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/players/$userId': typeof PlayersUserIdRoute
   '/tables/$table': typeof TablesTableRoute
+  '/players/': typeof PlayersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/tables/$table'
+  fullPaths:
+    '/' | '/login' | '/players/$userId' | '/tables/$table' | '/players/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/tables/$table'
-  id: '__root__' | '/' | '/login' | '/tables/$table'
+  to: '/' | '/login' | '/players/$userId' | '/tables/$table' | '/players'
+  id:
+    | '__root__'
+    | '/'
+    | '/login'
+    | '/players/$userId'
+    | '/tables/$table'
+    | '/players/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  PlayersUserIdRoute: typeof PlayersUserIdRoute
   TablesTableRoute: typeof TablesTableRoute
+  PlayersIndexRoute: typeof PlayersIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -75,6 +102,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/players/': {
+      id: '/players/'
+      path: '/players'
+      fullPath: '/players/'
+      preLoaderRoute: typeof PlayersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/players/$userId': {
+      id: '/players/$userId'
+      path: '/players/$userId'
+      fullPath: '/players/$userId'
+      preLoaderRoute: typeof PlayersUserIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tables/$table': {
       id: '/tables/$table'
       path: '/tables/$table'
@@ -88,7 +129,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  PlayersUserIdRoute: PlayersUserIdRoute,
   TablesTableRoute: TablesTableRoute,
+  PlayersIndexRoute: PlayersIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
