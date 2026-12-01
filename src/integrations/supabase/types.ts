@@ -17,15 +17,16 @@ export type Database = {
       appearance_prefs: {
         Row: {
           board_style: string
-          custom_colors: Json
+          custom_colors: NonNullable<Json>
           piece_set: string
           theme: string
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           board_style?: string
-          custom_colors?: Json
+          custom_colors?: NonNullable<Json>
           piece_set?: string
           theme?: string
           updated_at?: string
@@ -33,7 +34,7 @@ export type Database = {
         }
         Update: {
           board_style?: string
-          custom_colors?: Json
+          custom_colors?: NonNullable<Json>
           piece_set?: string
           theme?: string
           updated_at?: string
@@ -53,6 +54,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           bot_time?: number
           depth?: number
@@ -87,6 +89,7 @@ export type Database = {
           type: Database["public"]["Enums"]["message_type"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body?: string
           created_at?: string
@@ -117,6 +120,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           daily_tokens?: boolean
           email_digest?: boolean
@@ -148,6 +152,7 @@ export type Database = {
           user_id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           avatar_color?: string
           bio?: string
@@ -178,6 +183,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           current_period_end?: string | null
           plan?: Database["public"]["Enums"]["plan_tier"]
@@ -203,6 +209,7 @@ export type Database = {
           source: Database["public"]["Enums"]["token_source"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance_after: number
           created_at?: string
@@ -228,6 +235,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           last_grant_date?: string | null
@@ -251,7 +259,7 @@ export type Database = {
         Args: { p_plan: Database["public"]["Enums"]["plan_tier"] }
         Returns: number
       }
-      delete_account: { Args: never; Returns: undefined }
+      delete_account: { Args: Record<PropertyKey, never>; Returns: undefined }
       plan_rank: {
         Args: { p_plan: Database["public"]["Enums"]["plan_tier"] }
         Returns: number
