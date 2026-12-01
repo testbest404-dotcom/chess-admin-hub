@@ -186,3 +186,105 @@ export const getPlayer = createServerFn({ method: "GET" })
       ledger: jl(ledger.data),
     };
   });
+
+export const sendMessages = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({
+      audience: z.enum(["selected", "all", "plan"]),
+      userIds: z.array(z.string().min(1).max(200)).max(5000).default([]),
+      plan: z.enum(["Basic", "Gold", "Platinum", "Diamond"]).optional(),
+      type: z.enum(["info", "success", "warning", "system"]),
+      title: z.string().trim().min(1).max(200),
+      body: z.string().trim().min(1).max(5000),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const db = await adminDb();
+    const { fillTemplate } = await import("./message-templates");
+    let ids: string[] = data.userIds;
+    if (data.audience === "all") {
+      const { data: all } = await db.from("profiles").select("user_id");
+      ids = ((all ?? []) as { user_id: string }[]).map((p) => p.user_id);
+    } else if (data.audience === "plan") {
+      const { data: subs } = await db.from("subscriptions").select("user_id").eq("plan", data.plan ?? "Basic").in("status", ["active", "trialing"]);
+      ids = ((subs ?? []) as { user_id: string }[]).map((s) => s.user_id);
+    }
+    ids = [...new Set(ids)];
+    if (!ids.length) return { sent: 0 };
+    const [{ data: profs }, { data: subs }] = await Promise.all([
+      db.from("profiles").select("user_id,display_name,username").in("user_id", ids),
+      db.from("subscriptions").select("user_id,plan").in("user_id", ids),
+    ]);
+    const pBy = new Map(((profs ?? []) as { user_id: string; display_name: string; username: string }[]).map((p) => [p.user_id, p]));
+    const sBy = new Map(((subs ?? []) as { user_id: string; plan: string }[]).map((s) => [s.user_id, s.plan]));
+    const rows = ids.map((id) => {
+      const p = pBy.get(id);
+      const vars = { name: p?.display_name || p?.username || "player", username: p?.username || "", plan: sBy.get(id) ?? "Basic" };
+      return { user_id: id, type: data.type, title: fillTemplate(data.title, vars), body: fillTemplate(data.body, vars), read: false };
+    });
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await db.from("messages").insert(rows.slice(i, i + 500));
+      if (error) fail(error.message);
+    }
+    return { sent: rows.length };
+  });
+
+export const listMessages = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z.object({ page: z.number().int().min(1), q: z.string().max(200), type: z.string().max(20), read: z.string().max(10) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const db = await adminDb();
+    const from = (data.page - 1) * PAGE_SIZE;
+    let query = db.from("messages").select("*", { count: "exact" })
+      .order("created_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
+    if (["info", "success", "warning", "system"].includes(data.type)) query = query.eq("type", data.type);
+    if (data.read === "read") query = query.eq("read", true);
+    if (data.read === "unread") query = query.eq("read", false);
+    const q = data.q.trim().replace(/[,()%*]/g, " ").trim();
+    if (q) {
+      const { data: match } = await db.from("profiles").select("user_id")
+        .or(["display_name", "username", "email"].map((c) => `${c}.ilike.%${q}%`).join(",")).limit(200);
+      const uids = ((match ?? []) as { user_id: string }[]).map((m) => m.user_id);
+      const ors = [`title.ilike.%${q}%`, `body.ilike.%${q}%`];
+      if (uids.length) ors.push(`user_id.in.(${uids.map((u) => `"${u}"`).join(",")})`);
+      query = query.or(ors.join(","));
+    }
+    const { data: msgs, count, error } = await query;
+    if (error) {
+      console.error(error);
+      return { messages: [], total: 0, error: "Couldn't load messages." };
+    }
+    const list = (msgs ?? []) as { id: string; user_id: string; type: string; title: string; body: string; read: boolean; created_at: string }[];
+    const ids = [...new Set(list.map((m) => m.user_id))];
+    const { data: profs } = ids.length
+      ? await db.from("profiles").select("user_id,display_name,username,avatar_color").in("user_id", ids)
+      : { data: [] };
+    const pBy = new Map(((profs ?? []) as { user_id: string; display_name: string; username: string; avatar_color: string }[]).map((p) => [p.user_id, p]));
+    return {
+      messages: list.map((m) => ({
+        ...m,
+        player_name: pBy.get(m.user_id)?.display_name || pBy.get(m.user_id)?.username || "Unknown player",
+        player_username: pBy.get(m.user_id)?.username ?? "",
+        avatar_color: pBy.get(m.user_id)?.avatar_color ?? "#888888",
+      })),
+      total: count ?? 0,
+      error: null,
+    };
+  });
+
+export const bulkMessageAction = createServerFn({ method: "POST" })
+  .inputValidator((d) =>
+    z.object({ ids: z.array(z.string().uuid()).min(1).max(500), action: z.enum(["delete", "read", "unread"]) }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const db = await adminDb();
+    const res = data.action === "delete"
+      ? await db.from("messages").delete().in("id", data.ids)
+      : await db.from("messages").update({ read: data.action === "read" }).in("id", data.ids);
+    if (res.error) fail(res.error.message);
+    return { ok: true };
+  });

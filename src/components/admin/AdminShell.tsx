@@ -37,7 +37,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
                     Players
                   </Link>
                 )}
-                {TABLES.filter((t) => t.group === g && t.name !== "profiles").map((t) => (
+                {g === "Players" && (
+                  <Link to="/messages" search={{ page: 1, q: "", type: "", read: "" }} className={linkCls} activeProps={{ className: activeCls }}>
+                    Messages
+                  </Link>
+                )}
+                {TABLES.filter((t) => t.group === g && t.name !== "profiles" && t.name !== "messages").map((t) => (
                   <Link
                     key={t.name}
                     to="/tables/$table"

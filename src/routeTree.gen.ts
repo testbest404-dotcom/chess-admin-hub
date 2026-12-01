@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as PlayersIndexRouteImport } from './routes/players/index'
 import { Route as PlayersUserIdRouteImport } from './routes/players/$userId'
 import { Route as TablesTableRouteImport } from './routes/tables.$table'
@@ -23,6 +24,11 @@ const IndexRoute = IndexRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MessagesRoute = MessagesRouteImport.update({
+  id: '/messages',
+  path: '/messages',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlayersIndexRoute = PlayersIndexRouteImport.update({
@@ -44,6 +50,7 @@ const TablesTableRoute = TablesTableRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
   '/players/$userId': typeof PlayersUserIdRoute
   '/tables/$table': typeof TablesTableRoute
   '/players/': typeof PlayersIndexRoute
@@ -51,6 +58,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
   '/players/$userId': typeof PlayersUserIdRoute
   '/tables/$table': typeof TablesTableRoute
   '/players': typeof PlayersIndexRoute
@@ -59,6 +67,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/messages': typeof MessagesRoute
   '/players/$userId': typeof PlayersUserIdRoute
   '/tables/$table': typeof TablesTableRoute
   '/players/': typeof PlayersIndexRoute
@@ -66,13 +75,25 @@ export interface FileRoutesById {
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/login' | '/players/$userId' | '/tables/$table' | '/players/'
+    | '/'
+    | '/login'
+    | '/messages'
+    | '/players/$userId'
+    | '/tables/$table'
+    | '/players/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/players/$userId' | '/tables/$table' | '/players'
+  to:
+    | '/'
+    | '/login'
+    | '/messages'
+    | '/players/$userId'
+    | '/tables/$table'
+    | '/players'
   id:
     | '__root__'
     | '/'
     | '/login'
+    | '/messages'
     | '/players/$userId'
     | '/tables/$table'
     | '/players/'
@@ -81,6 +102,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LoginRoute: typeof LoginRoute
+  MessagesRoute: typeof MessagesRoute
   PlayersUserIdRoute: typeof PlayersUserIdRoute
   TablesTableRoute: typeof TablesTableRoute
   PlayersIndexRoute: typeof PlayersIndexRoute
@@ -100,6 +122,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/messages': {
+      id: '/messages'
+      path: '/messages'
+      fullPath: '/messages'
+      preLoaderRoute: typeof MessagesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/players/': {
@@ -129,6 +158,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LoginRoute: LoginRoute,
+  MessagesRoute: MessagesRoute,
   PlayersUserIdRoute: PlayersUserIdRoute,
   TablesTableRoute: TablesTableRoute,
   PlayersIndexRoute: PlayersIndexRoute,
