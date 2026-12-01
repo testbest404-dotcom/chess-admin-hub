@@ -230,6 +230,36 @@ export const sendMessages = createServerFn({ method: "POST" })
     return { sent: rows.length };
   });
 
+// How many players a message would reach, so the admin screen can show it before sending.
+// Mirrors sendMessages' audience resolution exactly.
+export const countRecipients = createServerFn({ method: "GET" })
+  .inputValidator((d) =>
+    z.object({
+      audience: z.enum(["selected", "all", "plan"]),
+      plan: z.enum(["Basic", "Gold", "Platinum", "Diamond"]).optional(),
+    }).parse(d),
+  )
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const db = await adminDb();
+    if (data.audience === "plan") {
+      const { count, error } = await db.from("subscriptions")
+        .select("*", { count: "exact", head: true })
+        .eq("plan", data.plan ?? "Basic").in("status", ["active", "trialing"]);
+      if (error) {
+        console.error(error);
+        return { count: 0, error: "Couldn't count players." };
+      }
+      return { count: count ?? 0, error: null };
+    }
+    const { count, error } = await db.from("profiles").select("*", { count: "exact", head: true });
+    if (error) {
+      console.error(error);
+      return { count: 0, error: "Couldn't count players." };
+    }
+    return { count: count ?? 0, error: null };
+  });
+
 export const listMessages = createServerFn({ method: "GET" })
   .inputValidator((d) =>
     z.object({ page: z.number().int().min(1), q: z.string().max(200), type: z.string().max(20), read: z.string().max(10) }).parse(d),

@@ -10,8 +10,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { bulkMessageAction, listMessages, listPlayers, sendMessages } from "@/lib/admin.functions";
+import { bulkMessageAction, countRecipients, listMessages, listPlayers, sendMessages } from "@/lib/admin.functions";
 import { PAGE_SIZE } from "@/lib/admin-tables";
+import { recipientHint, recipientTotal, sendButtonLabel } from "@/lib/message-audience";
 import { fillTemplate, MESSAGE_TEMPLATES, PLACEHOLDERS, type MessageType } from "@/lib/message-templates";
 
 const msgsQuery = (page: number, q: string, type: string, read: string) =>
@@ -60,6 +61,14 @@ function Composer({ onSent }: { onSent: () => void }) {
     placeholderData: keepPreviousData,
   });
   const send = useServerFn(sendMessages);
+  const count = useServerFn(countRecipients);
+  const { data: reach } = useQuery({
+    queryKey: ["recipient-count", audience, plan],
+    queryFn: () => count({ data: { audience, plan } }),
+    enabled: audience !== "selected",
+    placeholderData: keepPreviousData,
+  });
+  const reachCount = recipientTotal(audience, picked.length, reach?.count ?? null);
   const m = useMutation({
     mutationFn: () => send({ data: { audience, plan, userIds: picked.map((p) => p.user_id), type, title, body } }),
     onSuccess: (r) => {
@@ -106,6 +115,9 @@ function Composer({ onSent }: { onSent: () => void }) {
               </select>
             )}
           </div>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {recipientHint(audience, picked.length, reachCount)}
+          </p>
         </div>
 
         {audience === "selected" && (
@@ -173,7 +185,7 @@ function Composer({ onSent }: { onSent: () => void }) {
         )}
         <Button type="submit" disabled={!canSend || m.isPending}>
           <Send className="size-4" />
-          {m.isPending ? "Sending…" : audience === "selected" ? `Send to ${picked.length} player${picked.length === 1 ? "" : "s"}` : audience === "all" ? "Send to all players" : `Send to ${plan} players`}
+          {sendButtonLabel(audience, plan, picked.length, reachCount, m.isPending)}
         </Button>
       </form>
     </section>
