@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { TABLES } from "@/lib/admin-tables";
 import { logout } from "@/lib/admin.functions";
 
-const GROUPS = ["Players", "Economy", "Settings"] as const;
+const GROUPS = ["Players"] as const;
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const doLogout = useServerFn(logout);

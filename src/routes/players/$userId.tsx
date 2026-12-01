@@ -6,9 +6,9 @@ import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { PlanBadge } from "@/components/admin/PlanBadge";
-import { RowDialog } from "@/components/admin/RowDialog";
+import { PlayerEditDialog, type PlayerEdit } from "@/components/admin/PlayerEditDialog";
 import { Button } from "@/components/ui/button";
-import { getTable, type Row } from "@/lib/admin-tables";
+import type { Row } from "@/lib/admin-tables";
 import { getPlayer, insertRow, updateRow } from "@/lib/admin.functions";
 
 const playerQuery = (userId: string) =>
@@ -82,20 +82,22 @@ function PlayerPage() {
   const qc = useQueryClient();
   const upd = useServerFn(updateRow);
   const ins = useServerFn(insertRow);
-  const [editing, setEditing] = useState<"profiles" | "subscriptions" | null>(null);
+  const [editing, setEditing] = useState(false);
   const p = data.profile;
 
   const save = useMutation({
-    mutationFn: (values: Record<string, unknown>) => {
-      const table = editing!;
-      const exists = table === "profiles" || data.subscription !== null;
-      return exists
-        ? upd({ data: { table, key: userId, values } })
-        : ins({ data: { table, values: { ...values, user_id: userId } } });
+    mutationFn: async (v: PlayerEdit) => {
+      await upd({ data: { table: "profiles", key: userId, values: v.profile } });
+      await (data.subscription
+        ? upd({ data: { table: "subscriptions", key: userId, values: v.subscription } })
+        : ins({ data: { table: "subscriptions", values: { ...v.subscription, user_id: userId } } }));
+      await (data.wallet
+        ? upd({ data: { table: "token_wallets", key: userId, values: v.wallet } })
+        : ins({ data: { table: "token_wallets", values: { ...v.wallet, user_id: userId } } }));
     },
     onSuccess: async () => {
       toast.success("Saved");
-      setEditing(null);
+      setEditing(false);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["player", userId] }),
         qc.invalidateQueries({ queryKey: ["players"] }),
@@ -109,7 +111,6 @@ function PlayerPage() {
   const spent = data.ledger.filter((l) => Number(l["delta"]) < 0).reduce((s, l) => s - Number(l["delta"]), 0);
   const earned = data.ledger.filter((l) => Number(l["delta"]) > 0).reduce((s, l) => s + Number(l["delta"]), 0);
   const unread = data.messages.filter((m) => !m["read"]).length;
-  const editTable = editing ? getTable(editing) : undefined;
 
   return (
     <AdminShell>
@@ -124,7 +125,7 @@ function PlayerPage() {
           <p className="truncate text-muted-foreground">@{String(p["username"])} · {String(p["email"] || "No email")}</p>
           <p className="truncate font-mono text-xs text-muted-foreground">{userId}</p>
         </div>
-        <Button variant="secondary" onClick={() => setEditing("profiles")} className="col-span-2"><Pencil className="size-4" /> Edit profile</Button>
+        <Button variant="secondary" onClick={() => setEditing(true)} className="col-span-2"><Pencil className="size-4" /> Edit player</Button>
       </div>
       {p["bio"] ? <p className="mt-4 max-w-2xl text-sm">{String(p["bio"])}</p> : null}
 
@@ -136,9 +137,7 @@ function PlayerPage() {
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Section title="Subscription" action={
-          <Button size="sm" variant="ghost" onClick={() => setEditing("subscriptions")}><Pencil className="size-4" /> {data.subscription ? "Edit" : "Add"}</Button>
-        }>
+        <Section title="Subscription">
           <KV row={data.subscription} skip={["user_id"]} />
         </Section>
         <Section title="Wallet"><KV row={data.wallet} skip={["user_id"]} /></Section>
@@ -195,21 +194,13 @@ function PlayerPage() {
         </Section>
       </div>
 
-      <h2 className="mt-8 font-medium">Settings</h2>
-      <div className="mt-3 grid gap-6 lg:grid-cols-3">
-        <Section title="Appearance"><KV row={data.appearance} skip={["user_id"]} /></Section>
-        <Section title="Engine"><KV row={data.engine} skip={["user_id"]} /></Section>
-        <Section title="Notifications"><KV row={data.notifications} skip={["user_id"]} /></Section>
-      </div>
-
-      {editing && editTable && (
-        <RowDialog
-          key={editing}
-          table={editTable}
-          row={editing === "profiles" ? p : data.subscription ? data.subscription : null}
-          open
+      {editing && (
+        <PlayerEditDialog
+          profile={p}
+          subscription={data.subscription}
+          wallet={data.wallet}
           saving={save.isPending}
-          onOpenChange={(o) => { if (!o) setEditing(null); }}
+          onClose={() => setEditing(false)}
           onSave={(v) => save.mutate(v)}
         />
       )}
