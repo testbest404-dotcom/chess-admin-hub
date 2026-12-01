@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { ArrowLeft, Pencil } from "lucide-react";
+import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -9,7 +9,7 @@ import { PlanBadge } from "@/components/admin/PlanBadge";
 import { PlayerEditDialog, type PlayerEdit } from "@/components/admin/PlayerEditDialog";
 import { Button } from "@/components/ui/button";
 import type { Row } from "@/lib/admin-tables";
-import { getPlayer, insertRow, updateRow } from "@/lib/admin.functions";
+import { deleteRow, getPlayer, insertRow, updateRow } from "@/lib/admin.functions";
 
 const playerQuery = (userId: string) =>
   queryOptions({ queryKey: ["player", userId], queryFn: () => getPlayer({ data: { userId } }) });
@@ -82,6 +82,19 @@ function PlayerPage() {
   const qc = useQueryClient();
   const upd = useServerFn(updateRow);
   const ins = useServerFn(insertRow);
+  const del = useServerFn(deleteRow);
+  const removeMsg = useMutation({
+    mutationFn: (id: string) => del({ data: { table: "messages", key: id } }),
+    onSuccess: async () => {
+      toast.success("Message removed");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["player", userId] }),
+        qc.invalidateQueries({ queryKey: ["messages"] }),
+        qc.invalidateQueries({ queryKey: ["overview"] }),
+      ]);
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't remove message"),
+  });
   const [editing, setEditing] = useState(false);
   const p = data.profile;
 
@@ -182,7 +195,14 @@ function PlayerPage() {
                     {!m["read"] && <span className="mr-2 inline-block size-2 rounded-full bg-primary align-middle" aria-label="Unread" />}
                     {String(m["title"] || "(no title)")}
                   </p>
-                  <span className="font-mono text-xs text-muted-foreground">{fmt(m["created_at"])}</span>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="font-mono text-xs text-muted-foreground">{fmt(m["created_at"])}</span>
+                    <Button
+                      size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-destructive"
+                      aria-label="Remove message" disabled={removeMsg.isPending}
+                      onClick={() => { if (confirm("Remove this message from the player's inbox?")) removeMsg.mutate(String(m["id"])); }}
+                    ><Trash2 className="size-4" /></Button>
+                  </div>
                 </div>
                 <p className="mt-0.5 text-sm text-muted-foreground">
                   <span className="mr-2 rounded border px-1.5 font-mono text-[11px]">{String(m["type"])}</span>{String(m["body"])}
