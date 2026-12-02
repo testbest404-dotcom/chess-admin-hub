@@ -1,8 +1,9 @@
-import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRight, Search } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { PageError } from "@/components/admin/PageError";
 import { PlanBadge } from "@/components/admin/PlanBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,15 +36,16 @@ export const Route = createFileRoute("/players/")({
     ],
   }),
   component: Players,
-  errorComponent: () => <p className="p-10 text-destructive">Couldn't load players.</p>,
+  errorComponent: () => <PageError title="Couldn't load players" />,
   notFoundComponent: () => <p className="p-10">Not found.</p>,
 });
 
 function Players() {
   const { page, q } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { data } = useQuery(playersQuery(page, q));
+  const { data, isFetching } = useSuspenseQuery(playersQuery(page, q));
   const [search, setSearch] = useState(q);
+  useEffect(() => setSearch(q), [q]);
   const players = data?.players ?? [];
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -52,21 +54,21 @@ function Players() {
     <AdminShell>
       <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Players</p>
       <h1 className="text-3xl font-semibold tracking-tight">Players</h1>
-      <p className="mt-1 text-muted-foreground">{total} players. Click one to see everything about them.</p>
+      <p className="mt-1 text-muted-foreground">{total} {total === 1 ? "player" : "players"}</p>
 
       <form className="mt-6 flex max-w-md gap-2"
         onSubmit={(e) => { e.preventDefault(); void navigate({ search: { page: 1, q: search } }); }}>
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, username, email or ID…" className="pl-9" aria-label="Search players" />
         </div>
-        <Button type="submit" variant="secondary">Search</Button>
+        <Button type="submit" variant="secondary" size="icon" title="Search players" aria-label="Search players"><Search className="size-4" /></Button>
       </form>
 
       {data?.error && <p className="mt-4 text-destructive">{data.error}</p>}
 
       <div className="mt-4 overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full text-sm">
+        <table aria-busy={isFetching} className="w-full min-w-[700px] text-sm">
           <thead>
             <tr className="border-b text-left font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
               <th className="px-4 py-2.5 font-normal">Player</th>
@@ -84,7 +86,7 @@ function Players() {
                 <td className="px-4 py-3">
                   <Link to="/players/$userId" params={{ userId: p.user_id }} className="flex items-center gap-3" onClick={(e) => e.stopPropagation()}>
                     <span className="size-8 shrink-0 rounded-full" style={{ backgroundColor: p.avatar_color }} aria-hidden />
-                    <span className="min-w-0">
+                    <span className="min-w-0 max-w-64">
                       <span className="block truncate font-medium">{p.display_name || p.username || "Unnamed"}</span>
                       <span className="block truncate text-muted-foreground">{p.email || "No email"}</span>
                     </span>

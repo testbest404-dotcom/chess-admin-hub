@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,14 +31,14 @@ export function PlayerEditDialog({ profile, subscription, wallet, saving, onClos
   const sel = "h-9 w-full rounded-md border bg-background px-3 text-sm";
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o && !saving) onClose(); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader><DialogTitle>Edit player</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Edit player</DialogTitle><DialogDescription>{s(profile["display_name"]) || s(profile["username"])}</DialogDescription></DialogHeader>
         <form
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!valid) return;
+            if (!valid || saving) return;
             onSave({
               profile: { display_name: f.display_name, username: f.username.trim(), email: f.email, bio: f.bio, avatar_color: f.avatar_color },
               subscription: { plan: f.plan, status: f.status },
@@ -46,6 +46,7 @@ export function PlayerEditDialog({ profile, subscription, wallet, saving, onClos
             });
           }}
         >
+          <fieldset disabled={saving} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5"><Label htmlFor="pe-name">Display name</Label><Input id="pe-name" value={f.display_name} onChange={set("display_name")} /></div>
             <div className="space-y-1.5"><Label htmlFor="pe-user">Username</Label><Input id="pe-user" value={f.username} onChange={set("username")} required /></div>
@@ -66,9 +67,9 @@ export function PlayerEditDialog({ profile, subscription, wallet, saving, onClos
               <select id="pe-status" className={sel} value={f.status} onChange={set("status")}>{opts("subscriptions", "status").map((o) => <option key={o}>{o}</option>)}</select></div>
             <div className="space-y-1.5"><Label htmlFor="pe-bal">Token balance</Label><Input id="pe-bal" type="number" min={0} step={1} value={f.balance} onChange={set("balance")} /></div>
           </div>
-          <p className="text-xs text-muted-foreground">Join date, token history and messages can't be edited here.</p>
+          </fieldset>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={onClose}>Cancel</Button>
             <Button type="submit" disabled={!valid || saving}>{saving ? "Saving…" : "Save changes"}</Button>
           </DialogFooter>
         </form>

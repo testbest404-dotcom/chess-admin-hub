@@ -4,6 +4,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, Pencil, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { ConfirmRemoval } from "@/components/admin/ConfirmRemoval";
+import { PageError } from "@/components/admin/PageError";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { PlanBadge } from "@/components/admin/PlanBadge";
 import { PlayerEditDialog, type PlayerEdit } from "@/components/admin/PlayerEditDialog";
@@ -32,7 +34,7 @@ export const Route = createFileRoute("/players/$userId")({
     };
   },
   component: PlayerPage,
-  errorComponent: () => <p className="p-10 text-destructive">Couldn't load this player.</p>,
+  errorComponent: () => <PageError title="Couldn't load this player" />,
   notFoundComponent: () => (
     <div className="p-10"><p>That player doesn't exist.</p><Link to="/players" search={{ page: 1, q: "" }} className="text-primary underline">Back to players</Link></div>
   ),
@@ -42,8 +44,8 @@ const fmt = (v: unknown) => (v ? new Date(String(v)).toLocaleString() : "—");
 
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-lg border bg-card">
-      <div className="flex items-center justify-between gap-2 border-b px-5 py-3">
+    <section className="min-w-0">
+      <div className="flex items-center justify-between gap-2 border-b py-3">
         <h2 className="font-medium">{title}</h2>{action}
       </div>
       {children}
@@ -58,7 +60,7 @@ function KV({ row, skip = [] }: { row: Row | null; skip?: string[] }) {
       {Object.entries(row).filter(([k]) => !skip.includes(k)).map(([k, v]) => (
         <div key={k} className="grid grid-cols-[minmax(0,1fr)_auto] gap-4 px-5 py-2">
           <dt className="truncate font-mono text-xs text-muted-foreground">{k}</dt>
-          <dd className="max-w-[16rem] truncate text-right">
+          <dd className="max-w-[16rem] break-words text-right">
             {typeof v === "boolean" ? (v ? "on" : "off") : k.endsWith("_at") || k.endsWith("_end") ? fmt(v) : typeof v === "object" ? JSON.stringify(v) : String(v ?? "—")}
           </dd>
         </div>
@@ -87,15 +89,17 @@ function PlayerPage() {
     mutationFn: (id: string) => del({ data: { table: "messages", key: id } }),
     onSuccess: async () => {
       toast.success("Message removed");
+      setMessageToRemove(null);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["player", userId] }),
-        qc.invalidateQueries({ queryKey: ["messages"] }),
+        qc.invalidateQueries({ queryKey: ["messages-admin"] }),
         qc.invalidateQueries({ queryKey: ["overview"] }),
       ]);
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Couldn't remove message"),
   });
   const [editing, setEditing] = useState(false);
+  const [messageToRemove, setMessageToRemove] = useState<string | null>(null);
   const p = data.profile;
 
   const save = useMutation({
@@ -142,7 +146,7 @@ function PlayerPage() {
       </div>
       {p["bio"] ? <p className="mt-4 max-w-2xl text-sm">{String(p["bio"])}</p> : null}
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <Stat label="Plan"><PlanBadge plan={data.subscription ? String(data.subscription["plan"]) : null} /></Stat>
         <Stat label="Token balance">{data.wallet ? String(data.wallet["balance"]) : "—"}</Stat>
         <Stat label="Tokens earned / spent">{earned} / {spent}</Stat>
@@ -158,7 +162,7 @@ function PlayerPage() {
 
       <div className="mt-6">
         <Section title={`Token activity (${data.ledger.length})`}>
-          <div className="max-h-96 overflow-y-auto">
+          <div className="max-h-96 overflow-auto">
             <table className="w-full text-sm">
               <thead className="sticky top-0 bg-card">
                 <tr className="border-b text-left font-mono text-[11px] uppercase tracking-wider text-muted-foreground">
@@ -190,8 +194,8 @@ function PlayerPage() {
           <ul className="max-h-96 divide-y overflow-y-auto">
             {data.messages.map((m) => (
               <li key={String(m["id"])} className="px-5 py-3">
-                <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
-                  <p className="truncate font-medium">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="min-w-0 flex-1 break-words font-medium">
                     {!m["read"] && <span className="mr-2 inline-block size-2 rounded-full bg-primary align-middle" aria-label="Unread" />}
                     {String(m["title"] || "(no title)")}
                   </p>
@@ -199,12 +203,12 @@ function PlayerPage() {
                     <span className="font-mono text-xs text-muted-foreground">{fmt(m["created_at"])}</span>
                     <Button
                       size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-destructive"
-                      aria-label="Remove message" disabled={removeMsg.isPending}
-                      onClick={() => { if (confirm("Remove this message from the player's inbox?")) removeMsg.mutate(String(m["id"])); }}
+                      title="Remove message" aria-label="Remove message" disabled={removeMsg.isPending}
+                      onClick={() => setMessageToRemove(String(m["id"]))}
                     ><Trash2 className="size-4" /></Button>
                   </div>
                 </div>
-                <p className="mt-0.5 text-sm text-muted-foreground">
+                <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">
                   <span className="mr-2 rounded border px-1.5 font-mono text-[11px]">{String(m["type"])}</span>{String(m["body"])}
                 </p>
               </li>
@@ -214,6 +218,7 @@ function PlayerPage() {
         </Section>
       </div>
 
+      <ConfirmRemoval open={messageToRemove !== null} title="Remove this message?" description="This permanently removes the message from this player’s inbox. This cannot be undone." pending={removeMsg.isPending} onCancel={() => setMessageToRemove(null)} onConfirm={() => { if (messageToRemove) removeMsg.mutate(messageToRemove); }} />
       {editing && (
         <PlayerEditDialog
           profile={p}

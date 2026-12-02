@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -44,6 +44,7 @@ export function RowDialog({ table, row, open, saving, onOpenChange, onSave }: Pr
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     try {
       const out: Record<string, unknown> = {};
       for (const c of cols) {
@@ -58,12 +59,14 @@ export function RowDialog({ table, row, open, saving, onOpenChange, onSave }: Pr
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(value) => { if (!saving) onOpenChange(value); }}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{isNew ? `New ${table.label.toLowerCase()} row` : `Edit ${table.label.toLowerCase()}`}</DialogTitle>
+          <DialogDescription>{table.description}</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
+          <fieldset disabled={saving} className="space-y-4">
           {cols.map((c) => {
             const locked = c.auto || (!isNew && c.name === table.pk);
             const v = values[c.name] ?? "";
@@ -101,9 +104,10 @@ export function RowDialog({ table, row, open, saving, onOpenChange, onSave }: Pr
               </div>
             );
           })}
+          </fieldset>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
           </DialogFooter>
         </form>

@@ -10,6 +10,10 @@ export function recipientTotal(audience: Audience, pickedCount: number, reachCou
   return audience === "selected" ? pickedCount : reachCount;
 }
 
+export function canSendToRecipients(count: number | null, counting: boolean, failed: boolean) {
+  return count !== null && count > 0 && !counting && !failed;
+}
+
 export function sendButtonLabel(
   audience: Audience,
   plan: string,

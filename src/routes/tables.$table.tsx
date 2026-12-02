@@ -1,15 +1,13 @@
-import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, notFound, useNavigate } from "@tanstack/react-router";
+import { keepPreviousData, queryOptions, useMutation, useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
+import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { Pencil, Plus, Search, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RowDialog } from "@/components/admin/RowDialog";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
-  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { ConfirmRemoval } from "@/components/admin/ConfirmRemoval";
+import { PageError } from "@/components/admin/PageError";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getTable, PAGE_SIZE, type ColumnDef } from "@/lib/admin-tables";
@@ -47,7 +45,7 @@ export const Route = createFileRoute("/tables/$table")({
     };
   },
   component: TablePage,
-  errorComponent: () => <p className="p-10 text-destructive">Couldn't load this table.</p>,
+  errorComponent: () => <PageError title="Couldn't load this table" />,
   notFoundComponent: () => (
     <div className="p-10"><p>That table doesn't exist.</p><Link to="/" className="text-primary underline">Back to overview</Link></div>
   ),
@@ -64,17 +62,18 @@ function Cell({ c, v }: { c: ColumnDef; v: unknown }) {
   if (c.kind === "json") return <span className="font-mono text-xs">{JSON.stringify(v)}</span>;
   if (c.kind === "int") return <span className="font-mono tabular-nums">{String(v)}</span>;
   const s = String(v);
-  return <span className={c.name.endsWith("id") ? "font-mono text-xs" : ""}>{s.length > 60 ? s.slice(0, 60) + "…" : s}</span>;
+  return <span title={s} className={c.name.endsWith("id") ? "font-mono text-xs" : ""}>{s.length > 60 ? s.slice(0, 60) + "…" : s}</span>;
 }
 
 function TablePage() {
   const { table: name } = Route.useParams();
   const { page, q } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const table = getTable(name)!;
+  const table = getTable(name);
   const qc = useQueryClient();
-  const { data } = useQuery(rowsQuery(name, page, q));
+  const { data, isFetching } = useSuspenseQuery(rowsQuery(name, page, q));
   const [search, setSearch] = useState(q);
+  useEffect(() => setSearch(q), [q]);
   const [editing, setEditing] = useState<Record<string, unknown> | null | undefined>(undefined);
   const [toDelete, setToDelete] = useState<Record<string, unknown> | null>(null);
 
@@ -89,7 +88,7 @@ function TablePage() {
   const save = useMutation({
     mutationFn: (values: Record<string, unknown>) =>
       editing
-        ? upd({ data: { table: name, key: editing[table.pk] as string | number, values } })
+        ? upd({ data: { table: name, key: editing[table?.pk ?? ""] as string | number, values } })
         : ins({ data: { table: name, values } }),
     onSuccess: async () => { toast.success("Saved"); setEditing(undefined); await refresh(); },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Save failed"),
@@ -104,9 +103,11 @@ function TablePage() {
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
+  if (!table) return <p className="p-6">Table not found.</p>;
+
   return (
     <AdminShell>
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">{table.group} · {table.name}</p>
           <h1 className="truncate text-3xl font-semibold tracking-tight">{table.label}</h1>
@@ -119,17 +120,17 @@ function TablePage() {
         className="mt-6 flex max-w-md gap-2"
         onSubmit={(e) => { e.preventDefault(); void navigate({ search: { page: 1, q: search } }); }}
       >
-        <div className="relative flex-1">
+        <div className="relative min-w-0 flex-1">
           <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search text fields…" className="pl-9" aria-label="Search" />
         </div>
-        <Button type="submit" variant="secondary">Search</Button>
+        <Button type="submit" variant="secondary" size="icon" title="Search table" aria-label="Search table"><Search className="size-4" /></Button>
       </form>
 
       {data?.error && <p className="mt-4 text-destructive">{data.error}</p>}
 
       <div className="mt-4 overflow-x-auto rounded-lg border bg-card">
-        <table className="w-full text-sm">
+        <table aria-busy={isFetching} className="w-full text-sm">
           <thead>
             <tr className="border-b text-left">
               {table.columns.map((c) => (
@@ -144,9 +145,9 @@ function TablePage() {
                 {table.columns.map((c) => (
                   <td key={c.name} className="whitespace-nowrap px-4 py-2.5"><Cell c={c} v={r[c.name]} /></td>
                 ))}
-                <td className="sticky right-0 whitespace-nowrap bg-card px-2 text-right shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.6)]">
-                  <Button size="icon" variant="ghost" aria-label="Edit row" onClick={() => setEditing(r)}><Pencil className="size-4" /></Button>
-                  <Button size="icon" variant="ghost" aria-label="Delete row" onClick={() => setToDelete(r)}><Trash2 className="size-4 text-destructive" /></Button>
+                <td className="sticky right-0 whitespace-nowrap bg-card px-2 text-right shadow-table-edge">
+                  <Button size="icon" variant="ghost" title="Edit row" aria-label="Edit row" onClick={() => setEditing(r)}><Pencil className="size-4" /></Button>
+                  <Button size="icon" variant="ghost" title="Delete row" aria-label="Delete row" onClick={() => setToDelete(r)}><Trash2 className="size-4 text-destructive" /></Button>
                 </td>
               </tr>
             ))}
@@ -177,23 +178,7 @@ function TablePage() {
         />
       )}
 
-      <AlertDialog open={toDelete !== null} onOpenChange={(o) => { if (!o) setToDelete(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete this row?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes <span className="font-mono">{String(toDelete?.[table.pk] ?? "")}</span> from {table.label.toLowerCase()}. It can't be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => { if (toDelete) remove.mutate(toDelete[table.pk] as string | number); }}
-            >Delete</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmRemoval open={toDelete !== null} title="Remove this row?" description={`This permanently removes ${String(toDelete?.[table.pk] ?? "")} from ${table.label.toLowerCase()}. This cannot be undone.`} pending={remove.isPending} onCancel={() => setToDelete(null)} onConfirm={() => { if (toDelete) remove.mutate(toDelete[table.pk] as string | number); }} />
     </AdminShell>
   );
 }

@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { recipientHint, recipientTotal, sendButtonLabel } from "@/lib/message-audience";
+import { canSendToRecipients, recipientHint, recipientTotal, sendButtonLabel } from "@/lib/message-audience";
 
 // The admin must see, before sending, exactly how many players a message reaches.
 describe("Message recipient counts", () => {
+  it("prevents sending to zero recipients", () => {
+    expect(canSendToRecipients(0, false, false)).toBe(false);
+    expect(canSendToRecipients(1, false, false)).toBe(true);
+  });
+
+  it("prevents sending until a current recipient count is available", () => {
+    expect(canSendToRecipients(null, false, false)).toBe(false);
+    expect(canSendToRecipients(5, true, false)).toBe(false);
+    expect(canSendToRecipients(5, false, true)).toBe(false);
+  });
   it("counts chosen players from the picked list", () => {
     expect(recipientTotal("selected", 3, null)).toBe(3);
   });

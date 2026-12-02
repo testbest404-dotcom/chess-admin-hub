@@ -6,8 +6,8 @@ const STYLES: Record<string, string> = {
 };
 
 export function PlanBadge({ plan }: { plan: string | null }) {
-  if (!plan) return <span className="text-muted-foreground">No plan</span>;
+  if (!plan) return <span className="whitespace-nowrap text-muted-foreground">No plan</span>;
   return (
-    <span className={`inline-block rounded border px-2 py-0.5 font-mono text-xs ${STYLES[plan] ?? "border-border"}`}>{plan}</span>
+    <span className={`inline-block whitespace-nowrap rounded border px-2 py-0.5 font-mono text-xs ${STYLES[plan] ?? "border-border"}`}>{plan}</span>
   );
 }

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
+import { Eye, EyeOff, LogIn } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,10 +26,13 @@ function Login() {
   const doLogin = useServerFn(login);
   const navigate = useNavigate();
   const [error, setError] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy) return;
+    setError(false);
     setBusy(true);
     const password = String(new FormData(e.currentTarget).get("password") ?? "");
     const res = await doLogin({ data: { password } }).catch(() => ({ ok: false as const }));
@@ -49,10 +53,10 @@ function Login() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="password">Password</Label>
-          <Input id="password" name="password" type="password" autoComplete="current-password" required autoFocus />
-          {error && <p className="text-sm text-destructive">Incorrect password</p>}
+          <div className="relative"><Input id="password" name="password" type={visible ? "text" : "password"} autoComplete="current-password" required autoFocus disabled={busy} aria-invalid={error} aria-describedby={error ? "login-error" : undefined} onChange={() => setError(false)} className="pr-12" /><Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0" aria-label={visible ? "Hide password" : "Show password"} title={visible ? "Hide password" : "Show password"} onClick={() => setVisible((v) => !v)}>{visible ? <EyeOff /> : <Eye />}</Button></div>
+          {error && <p id="login-error" role="alert" className="text-sm text-destructive">Couldn’t sign in. Check your password and try again.</p>}
         </div>
-        <Button type="submit" className="w-full" disabled={busy}>{busy ? "Checking…" : "Sign in"}</Button>
+        <Button type="submit" className="w-full" disabled={busy}><LogIn className="size-4" />{busy ? "Checking…" : "Sign in"}</Button>
       </form>
     </div>
   );

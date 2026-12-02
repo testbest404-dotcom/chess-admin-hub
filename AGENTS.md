@@ -34,3 +34,6 @@ use the editor.
 - All data access goes through server functions in src/lib/admin.functions.ts using the service-role client, each calling requireAdmin() first. Why: the app's RLS only lets players see their own rows.
 - Tables and columns the panel manages are listed in src/lib/admin-tables.ts; server writes drop any column not listed there. Why: one generic CRUD screen, with a whitelist guarding against arbitrary writes.
 - Messages have a dedicated screen (src/routes/messages.tsx) instead of the generic table; templates are code constants in src/lib/message-templates.ts. Why: the user wants templates in the admin page, not in the database.
+- Use the shared ConfirmRemoval dialog for removals and keep it open while requests run. Why: consistent accessible confirmation prevents duplicate actions and preserves errors.
+- Use PageError for admin route failures with query reset and router retry. Why: failed screens must preserve navigation and offer recovery.
+- Dehydrate and hydrate each request's QueryClient through the router, and use suspense queries for loader-backed reads. Why: initial counts and records must match between the server and browser.
