@@ -318,3 +318,21 @@ export const bulkMessageAction = createServerFn({ method: "POST" })
     if (res.error) fail(res.error.message);
     return { ok: true };
   });
+
+// Revenue and activity numbers for the overview dashboard.
+export const getDashboard = createServerFn({ method: "GET" }).handler(async () => {
+  await requireAdmin();
+  const db = await adminDb();
+  const since = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() - 11, 1)).toISOString();
+  const [subs, profs, ledger] = await Promise.all([
+    db.from("subscriptions").select("plan,status"),
+    db.from("profiles").select("joined_at").gte("joined_at", since),
+    db.from("token_ledger").select("delta,source,created_at").gte("created_at", since).limit(20000),
+  ]);
+  if (subs.error || profs.error || ledger.error) console.error(subs.error ?? profs.error ?? ledger.error);
+  return {
+    subs: (subs.data ?? []) as { plan: string; status: string }[],
+    joins: ((profs.data ?? []) as { joined_at: string }[]).map((p) => p.joined_at),
+    ledger: (ledger.data ?? []) as { delta: number; source: string; created_at: string }[],
+  };
+});
