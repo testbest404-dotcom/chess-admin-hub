@@ -12,6 +12,7 @@ import { PlayerEditDialog, type PlayerEdit } from "@/components/admin/PlayerEdit
 import { Button } from "@/components/ui/button";
 import type { Row } from "@/lib/admin-tables";
 import { deleteRow, getPlayer, insertRow, updateRow } from "@/lib/admin.functions";
+import { ANY } from "@/lib/player-filters";
 
 const playerQuery = (userId: string) =>
   queryOptions({ queryKey: ["player", userId], queryFn: () => getPlayer({ data: { userId } }) });
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/players/$userId")({
   component: PlayerPage,
   errorComponent: () => <PageError title="Couldn't load this player" />,
   notFoundComponent: () => (
-    <div className="p-10"><p>That player doesn't exist.</p><Link to="/players" search={{ page: 1, q: "" }} className="text-primary underline">Back to players</Link></div>
+    <div className="p-10"><p>That player doesn't exist.</p><Link to="/players" search={{ page: 1, q: "", plan: ANY, status: ANY }} className="text-primary underline">Back to players</Link></div>
   ),
 });
 
@@ -131,7 +132,7 @@ function PlayerPage() {
 
   return (
     <AdminShell>
-      <Link to="/players" search={{ page: 1, q: "" }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link to="/players" search={{ page: 1, q: "", plan: ANY, status: ANY }} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> All players
       </Link>
 

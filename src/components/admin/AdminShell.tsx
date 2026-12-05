@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { logout } from "@/lib/admin.functions";
+import { ANY } from "@/lib/player-filters";
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const [signingOut, setSigningOut] = useState(false);
@@ -29,7 +30,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <Link to="/" className={linkCls} activeProps={{ className: activeCls }} activeOptions={{ exact: true }}>
             <LayoutDashboard className="size-4" /> Overview
           </Link>
-          <Link to="/players" search={{ page: 1, q: "" }} className={linkCls} activeProps={{ className: activeCls }}><Users className="size-4" /> Players</Link>
+          <Link to="/players" search={{ page: 1, q: "", plan: ANY, status: ANY }} className={linkCls} activeProps={{ className: activeCls }}><Users className="size-4" /> Players</Link>
           <Link to="/messages" search={{ page: 1, q: "", type: "", read: "" }} className={linkCls} activeProps={{ className: activeCls }}><Mail className="size-4" /> Messages</Link>
           <Button variant="ghost" size="icon" title="Sign out" aria-label="Sign out" disabled={signingOut}
             type="button"

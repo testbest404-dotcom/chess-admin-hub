@@ -1,19 +1,21 @@
 import { keepPreviousData, queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { PageError } from "@/components/admin/PageError";
 import { PlanBadge } from "@/components/admin/PlanBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PAGE_SIZE } from "@/lib/admin-tables";
 import { listPlayers } from "@/lib/admin.functions";
+import { ANY, filtersActive, NO_PLAN } from "@/lib/player-filters";
 
-const playersQuery = (page: number, q: string) =>
+const playersQuery = (page: number, q: string, plan: string, status: string) =>
   queryOptions({
-    queryKey: ["players", page, q],
-    queryFn: () => listPlayers({ data: { page, q } }),
+    queryKey: ["players", page, q, plan, status],
+    queryFn: () => listPlayers({ data: { page, q, plan, status } }),
     placeholderData: keepPreviousData,
   });
 
@@ -21,9 +23,12 @@ export const Route = createFileRoute("/players/")({
   validateSearch: (search: Record<string, unknown>) => ({
     page: Math.max(1, Number(search["page"]) || 1),
     q: typeof search["q"] === "string" ? search["q"] : "",
+    plan: typeof search["plan"] === "string" && search["plan"] ? search["plan"] : ANY,
+    status: typeof search["status"] === "string" && search["status"] ? search["status"] : ANY,
   }),
-  loaderDeps: ({ search }) => ({ page: search.page, q: search.q }),
-  loader: ({ context, deps }) => context.queryClient.ensureQueryData(playersQuery(deps.page, deps.q)),
+  loaderDeps: ({ search }) => ({ page: search.page, q: search.q, plan: search.plan, status: search.status }),
+  loader: ({ context, deps }) =>
+    context.queryClient.ensureQueryData(playersQuery(deps.page, deps.q, deps.plan, deps.status)),
   head: () => ({
     meta: [
       { title: "Players · Chess Admin" },
@@ -41,29 +46,63 @@ export const Route = createFileRoute("/players/")({
 });
 
 function Players() {
-  const { page, q } = Route.useSearch();
+  const { page, q, plan, status } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const { data, isFetching } = useSuspenseQuery(playersQuery(page, q));
+  const { data, isFetching } = useSuspenseQuery(playersQuery(page, q, plan, status));
   const [search, setSearch] = useState(q);
   useEffect(() => setSearch(q), [q]);
   const players = data?.players ?? [];
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const filtered = filtersActive(plan, status, q);
+
+  const setFilter = (key: "plan" | "status", value: string) =>
+    void navigate({ search: (s) => ({ ...s, page: 1, [key]: value }) });
 
   return (
     <AdminShell>
       <p className="font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Players</p>
       <h1 className="text-3xl font-semibold tracking-tight">Players</h1>
-      <p className="mt-1 text-muted-foreground">{total} {total === 1 ? "player" : "players"}</p>
+      <p className="mt-1 text-muted-foreground">{total} {total === 1 ? "player" : "players"}{filtered ? " matching your filters" : ""}</p>
 
-      <form className="mt-6 flex max-w-md gap-2"
-        onSubmit={(e) => { e.preventDefault(); void navigate({ search: { page: 1, q: search } }); }}>
-        <div className="relative min-w-0 flex-1">
-          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, username, email or ID…" className="pl-9" aria-label="Search players" />
-        </div>
-        <Button type="submit" variant="secondary" size="icon" title="Search players" aria-label="Search players"><Search className="size-4" /></Button>
-      </form>
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        <form className="flex min-w-0 flex-1 gap-2 sm:max-w-md"
+          onSubmit={(e) => { e.preventDefault(); void navigate({ search: (s) => ({ ...s, page: 1, q: search }) }); }}>
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Name, username, email or ID…" className="pl-9" aria-label="Search players" />
+          </div>
+          <Button type="submit" variant="secondary" size="icon" title="Search players" aria-label="Search players"><Search className="size-4" /></Button>
+        </form>
+
+        <Select value={plan} onValueChange={(v) => setFilter("plan", v)}>
+          <SelectTrigger className="w-[9.5rem] shrink-0" aria-label="Filter by plan">
+            <SelectValue placeholder="All plans" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY}>All plans</SelectItem>
+            <SelectItem value={NO_PLAN}>Free / no plan</SelectItem>
+            {(data?.plans ?? []).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        <Select value={status} onValueChange={(v) => setFilter("status", v)}>
+          <SelectTrigger className="w-[9.5rem] shrink-0" aria-label="Filter by status">
+            <SelectValue placeholder="All statuses" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ANY}>All statuses</SelectItem>
+            {(data?.statuses ?? []).map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+          </SelectContent>
+        </Select>
+
+        {filtered && (
+          <Button variant="ghost" size="sm" className="shrink-0"
+            onClick={() => void navigate({ search: { page: 1, q: "", plan: ANY, status: ANY } })}>
+            <X className="size-4" />Clear filters
+          </Button>
+        )}
+      </div>
 
       {data?.error && <p className="mt-4 text-destructive">{data.error}</p>}
 
@@ -100,7 +139,7 @@ function Players() {
               </tr>
             ))}
             {players.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">No players{q ? " match your search" : ""}.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">No players{filtered ? " match your filters" : ""}.</td></tr>
             )}
           </tbody>
         </table>

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { notFound } from "@tanstack/react-router";
 import { PAGE_SIZE, TABLES, type Row } from "./admin-tables";
+import { ANY, optionValues, playerFilter, type SubRef } from "./player-filters";
 import {
   adminDb, cleanValues, getAdminSession, passwordMatches, requireAdmin, requireTable,
 } from "./admin.server";
@@ -120,32 +121,55 @@ export const deleteRow = createServerFn({ method: "POST" })
   });
 
 export const listPlayers = createServerFn({ method: "GET" })
-  .inputValidator((d) => z.object({ page: z.number().int().min(1), q: z.string().max(200) }).parse(d))
+  .inputValidator((d) => z.object({
+    page: z.number().int().min(1),
+    q: z.string().max(200),
+    plan: z.string().max(40).optional(),
+    status: z.string().max(40).optional(),
+  }).parse(d))
   .handler(async ({ data }) => {
     await requireAdmin();
     const db = await adminDb();
+    const plan = data.plan ?? ANY;
+    const status = data.status ?? ANY;
+    // One read of the small subscriptions table feeds the filter, the plan/status
+    // dropdown options and the plan/status shown on each row.
+    const subsRes = await db.from("subscriptions").select("user_id,plan,status");
+    if (subsRes.error) {
+      console.error(subsRes.error);
+      return { players: [], total: 0, plans: [], statuses: [], error: "Couldn't load players." };
+    }
+    const subs = (subsRes.data ?? []) as SubRef[];
+    const plans = optionValues(subs, "plan");
+    const statuses = optionValues(subs, "status");
     const from = (data.page - 1) * PAGE_SIZE;
     let query = db.from("profiles")
       .select("user_id,display_name,username,email,avatar_color,joined_at", { count: "exact" })
       .order("joined_at", { ascending: false }).range(from, from + PAGE_SIZE - 1);
     const q = data.q.trim().replace(/[,()%*]/g, " ").trim();
     if (q) query = query.or(["display_name", "username", "email", "user_id"].map((c) => `${c}.ilike.%${q}%`).join(","));
+    const filter = playerFilter(subs, plan, status);
+    if (filter) {
+      if ("include" in filter) {
+        if (!filter.include.length) return { players: [], total: 0, plans, statuses, error: null };
+        query = query.in("user_id", filter.include);
+      } else if (filter.exclude.length) {
+        query = query.not("user_id", "in", filter.exclude);
+      }
+    }
     const { data: profiles, count, error } = await query;
     if (error) {
       console.error(error);
-      return { players: [], total: 0, error: "Couldn't load players." };
+      return { players: [], total: 0, plans, statuses, error: "Couldn't load players." };
     }
     const list = (profiles ?? []) as {
       user_id: string; display_name: string; username: string; email: string; avatar_color: string; joined_at: string;
     }[];
     const ids = list.map((p) => p.user_id);
-    const [subs, wallets] = ids.length
-      ? await Promise.all([
-          db.from("subscriptions").select("user_id,plan,status").in("user_id", ids),
-          db.from("token_wallets").select("user_id,balance").in("user_id", ids),
-        ])
-      : [{ data: [] }, { data: [] }];
-    const subBy = new Map(((subs.data ?? []) as { user_id: string; plan: string; status: string }[]).map((s) => [s.user_id, s]));
+    const wallets = ids.length
+      ? await db.from("token_wallets").select("user_id,balance").in("user_id", ids)
+      : { data: [] };
+    const subBy = new Map(subs.map((s) => [s.user_id, s]));
     const walBy = new Map(((wallets.data ?? []) as { user_id: string; balance: number }[]).map((w) => [w.user_id, w.balance]));
     return {
       players: list.map((p) => ({
@@ -155,6 +179,8 @@ export const listPlayers = createServerFn({ method: "GET" })
         balance: walBy.get(p.user_id) ?? null,
       })),
       total: count ?? 0,
+      plans,
+      statuses,
       error: null,
     };
   });

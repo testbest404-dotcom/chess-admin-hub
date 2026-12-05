@@ -6,6 +6,7 @@ import { PageError } from "@/components/admin/PageError";
 import { PlanBadge } from "@/components/admin/PlanBadge";
 import { getDashboard, getOverview } from "@/lib/admin.functions";
 import { CURRENCY, monthlyCounts, money, revenueSummary } from "@/lib/revenue";
+import { ANY } from "@/lib/player-filters";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from "recharts";
 
@@ -149,7 +150,7 @@ function Overview() {
 
       <h2 className="mt-8 font-mono text-[11px] uppercase tracking-widest text-muted-foreground">Players</h2>
       <div className="mt-3 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <Link to="/players" search={{ page: 1, q: "" }}><Stat label="Players" value={count("profiles")} /></Link>
+        <Link to="/players" search={{ page: 1, q: "", plan: ANY, status: ANY }}><Stat label="Players" value={count("profiles")} /></Link>
         <Stat label="Active plans" value={paid} />
         <Stat label="Tokens held" value={data.tokensInCirculation.toLocaleString()} />
         <Link to="/messages" search={{ page: 1, q: "", type: "", read: "" }}><Stat label="Messages" value={count("messages")} /></Link>
