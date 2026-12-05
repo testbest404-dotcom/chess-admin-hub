@@ -1,7 +1,7 @@
 // Client-safe revenue maths for the overview dashboard.
-// PLAN_PRICES are monthly prices; placeholders until the owner confirms real ones.
+// PLAN_PRICES are monthly prices confirmed by the owner (USD).
 export const CURRENCY = "USD";
-export const PLAN_PRICES: Record<string, number> = { Basic: 0, Gold: 4.99, Platinum: 9.99, Diamond: 19.99 };
+export const PLAN_PRICES: Record<string, number> = { Basic: 0, Gold: 10, Platinum: 19, Diamond: 50 };
 export const PLAN_ORDER = ["Basic", "Gold", "Platinum", "Diamond"];
 
 export type SubLite = { plan: string; status: string };

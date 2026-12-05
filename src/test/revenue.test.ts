@@ -9,9 +9,9 @@ describe("revenueSummary", () => {
       { plan: "Basic", status: "active" },
       { plan: "Gold", status: "canceled" },
     ]);
-    expect(r.mrr).toBe(9.99);
-    expect(r.arr).toBe(119.88);
-    expect(r.trialValue).toBe(19.99);
+    expect(r.mrr).toBe(19);
+    expect(r.arr).toBe(228);
+    expect(r.trialValue).toBe(50);
     expect(r.paying).toBe(1);
   });
 });
