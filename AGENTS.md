@@ -37,3 +37,4 @@ use the editor.
 - Use the shared ConfirmRemoval dialog for removals and keep it open while requests run. Why: consistent accessible confirmation prevents duplicate actions and preserves errors.
 - Use PageError for admin route failures with query reset and router retry. Why: failed screens must preserve navigation and offer recovery.
 - Dehydrate and hydrate each request's QueryClient through the router, and use suspense queries for loader-backed reads. Why: initial counts and records must match between the server and browser.
+- Revenue is estimated from subscriptions × PLAN_PRICES in src/lib/revenue.ts (only status "active" counts; trials shown separately). Why: the database stores no payment records.

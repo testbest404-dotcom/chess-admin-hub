@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -74,13 +75,13 @@ function Overview() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Panel title="Revenue by plan" sub="Active players × monthly price">
-          <ChartContainer config={revConfig} className="h-56 w-full">
+          <ChartContainer config={revConfig} className="aspect-auto h-56 w-full">
             <BarChart data={rev.byPlan.filter((p) => p.price > 0)} margin={{ left: 0, right: 8 }}>
               <CartesianGrid vertical={false} strokeOpacity={0.15} />
               <XAxis dataKey="plan" tickLine={false} axisLine={false} />
               <YAxis tickLine={false} axisLine={false} width={48} tickFormatter={(v) => `$${v}`} />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar dataKey="revenue" fill="var(--color-revenue)" radius={4} />
+              <Bar isAnimationActive={false} dataKey="revenue" fill="var(--color-revenue)" radius={4} />
             </BarChart>
           </ChartContainer>
           <table className="mt-3 w-full text-sm">
@@ -99,18 +100,18 @@ function Overview() {
           </table>
         </Panel>
         <Panel title="Plan status" sub="All subscriptions">
-          <ChartContainer config={statusConfig} className="mx-auto h-56 w-full">
+          <ChartContainer config={statusConfig} className="mx-auto aspect-auto h-56 w-full">
             <PieChart>
               <ChartTooltip content={<ChartTooltipContent nameKey="status" hideLabel />} />
-              <Pie data={statusData} dataKey="value" nameKey="status" innerRadius={55} outerRadius={85} paddingAngle={2}>
-                {statusData.map((d) => <Cell key={d.status} fill={`var(--color-${d.status})`} />)}
+              <Pie isAnimationActive={false} data={statusData} cx="50%" cy="50%" dataKey="value" nameKey="status" innerRadius={55} outerRadius={85} paddingAngle={2}>
+                {statusData.map((d) => <Cell key={d.status} fill={statusConfig[d.status as keyof typeof statusConfig]?.color ?? "var(--chart-4)"} />)}
               </Pie>
             </PieChart>
           </ChartContainer>
           <ul className="mt-3 grid grid-cols-2 gap-2 text-sm">
             {statusData.map((d) => (
               <li key={d.status} className="flex items-center gap-2">
-                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: `var(--color-${d.status}, var(--chart-5))` }} />
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: statusConfig[d.status as keyof typeof statusConfig]?.color ?? "var(--chart-4)" }} />
                 <span className="capitalize text-muted-foreground">{d.status.replace("_", " ")}</span>
                 <span className="ml-auto tabular-nums">{d.value}</span>
               </li>
@@ -122,25 +123,25 @@ function Overview() {
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <Panel title="New players" sub="Sign-ups, last 6 months">
-          <ChartContainer config={signupConfig} className="h-52 w-full">
+          <ChartContainer config={signupConfig} className="aspect-auto h-52 w-full">
             <AreaChart data={signups} margin={{ left: 0, right: 8 }}>
               <CartesianGrid vertical={false} strokeOpacity={0.15} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={32} />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <Area dataKey="count" type="monotone" fill="var(--color-count)" fillOpacity={0.25} stroke="var(--color-count)" />
+              <Area isAnimationActive={false} dataKey="count" type="monotone" fill="var(--color-count)" fillOpacity={0.25} stroke="var(--color-count)" />
             </AreaChart>
           </ChartContainer>
         </Panel>
         <Panel title="Token flow" sub="Earned vs spent, last 6 months">
-          <ChartContainer config={tokenConfig} className="h-52 w-full">
+          <ChartContainer config={tokenConfig} className="aspect-auto h-52 w-full">
             <BarChart data={tokenFlow} margin={{ left: 0, right: 8 }}>
               <CartesianGrid vertical={false} strokeOpacity={0.15} />
               <XAxis dataKey="label" tickLine={false} axisLine={false} />
               <YAxis tickLine={false} axisLine={false} width={40} />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar dataKey="earned" fill="var(--color-earned)" radius={3} />
-              <Bar dataKey="spent" fill="var(--color-spent)" radius={3} />
+              <Bar isAnimationActive={false} dataKey="earned" fill="var(--color-earned)" radius={3} />
+              <Bar isAnimationActive={false} dataKey="spent" fill="var(--color-spent)" radius={3} />
             </BarChart>
           </ChartContainer>
         </Panel>
@@ -203,7 +204,7 @@ const tokenConfig = {
   spent: { label: "Spent", color: "var(--chart-5)" },
 } satisfies ChartConfig;
 
-function Panel({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
+function Panel({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
     <section className="min-w-0 rounded-lg border bg-card p-5">
       <h3 className="font-medium">{title}</h3>
