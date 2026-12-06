@@ -81,7 +81,7 @@ function Players() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={ANY}>All plans</SelectItem>
-            <SelectItem value={NO_PLAN}>Free / no plan</SelectItem>
+            <SelectItem value={NO_PLAN}>No plan</SelectItem>
             {(data?.plans ?? []).map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}
           </SelectContent>
         </Select>

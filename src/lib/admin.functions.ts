@@ -154,7 +154,7 @@ export const listPlayers = createServerFn({ method: "GET" })
         if (!filter.include.length) return { players: [], total: 0, plans, statuses, error: null };
         query = query.in("user_id", filter.include);
       } else if (filter.exclude.length) {
-        query = query.not("user_id", "in", filter.exclude);
+        query = query.not("user_id", "in", `(${filter.exclude.join(",")})`);
       }
     }
     const { data: profiles, count, error } = await query;
